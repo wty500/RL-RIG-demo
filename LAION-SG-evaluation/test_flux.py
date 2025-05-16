@@ -11,7 +11,7 @@ from diffusers import FluxPipeline
 from sgEncoderTraining.datasets.laion_dataset import build_laion_loaders
 from configs.configs_laion import parse_args
 
-# 设置DagsHub文件系统
+# Set up DagsHub filesystem
 from dagshub.streaming import DagsHubFilesystem
 while True:
     try:
@@ -19,8 +19,8 @@ while True:
         fs.install_hooks()
         break
     except Exception as e:
-        print(f"安装DagsHub文件系统时出错: {e}")
-        print("重试安装...")
+        print(f"Error installing DagsHub filesystem: {e}")
+        print("Retrying installation...")
         continue
 
 def process_on_gpu(rank, world_size, args, output_dir, train_dataloader):
@@ -28,31 +28,31 @@ def process_on_gpu(rank, world_size, args, output_dir, train_dataloader):
     device = f"cuda:{device_id}"
     torch.cuda.set_device(device)
     
-    # 在指定GPU上初始化FLUX pipeline
+    # Initialize FLUX pipeline on the specified GPU
     flux_pipe = FluxPipeline.from_pretrained(
-        "/home/bingxing2/home/scx7ky6/wty/black-forest-labs/FLUX___1-dev",
+        args.flux_model_path,  # Use model path from args
         torch_dtype=torch.float16,
     ).to(device)
 
     while True:
         try:
             local_metadata = []
-            global_idx = -1  # 全局样本计数器
-            print(f"进程 {rank} 在 {device} 上开始处理样本")
+            global_idx = -1  # Global sample counter
+            print(f"Process {rank} starting processing samples on {device}")
             for batch in train_dataloader:
                 global_idx += 1
                 # if global_idx % 5 != rank:
-                #     print(f"进程 {rank} 跳过样本 {global_idx}")
+                #     print(f"Process {rank} skipping sample {global_idx}")
                 #     continue
                 (all_imgs, all_triples, all_global_ids, all_isolated_items, 
                 all_text_prompts, all_original_sizes, all_crop_top_lefts, all_ids) = batch
                 
-                # 使用数据集中提供的 sample_id 作为文件名
+                # Use sample_id from the dataset as filename
                 sample_id = all_ids[0]
-                if int(sample_id) % 4 != rank:
-                    print(f"进程 {rank} 跳过样本 {sample_id}")
+                if int(sample_id) % world_size != rank: # Distribute based on world_size
+                    # print(f"Process {rank} skipping sample {sample_id} (belongs to rank {int(sample_id) % world_size})")
                     continue
-                # prompt = all_text_prompts[0]
+                
                 prompt = ""
                 real_tensor = all_imgs[0]
 
@@ -63,41 +63,41 @@ def process_on_gpu(rank, world_size, args, output_dir, train_dataloader):
                 for item in seen_items:
                     prompt += f"{item}; "
 
-                # 处理三元组，去除重复项
+                # Process triples, remove duplicates
                 seen_triples = set()
                 for triple in all_triples[0]:
-                    # 创建三元组的元组表示以检测重复
+                    # Create tuple representation of triple to detect duplicates
                     triple_tuple = (triple['item1'], triple['relation'], triple['item2'])
-                    # 将非重复三元组添加到集合中
+                    # Add non-duplicate triples to the set
                     seen_triples.add(triple_tuple)
                 
-                # 追加三元组信息构造完整提示词
-                for triple in seen_triples:
-                    prompt += f"{triple[0]} {triple[1]} {triple[2]}; "
+                # Append triple information to construct the full prompt
+                for triple_tuple in seen_triples: # Iterate over the set of tuples
+                    prompt += f"{triple_tuple[0]} {triple_tuple[1]} {triple_tuple[2]}; "
                 
                 prompt += all_text_prompts[0]
-                # 定义真实图像和生成图像的保存路径
+                # Define save paths for real and generated images
                 real_path = output_dir / "real_images" / f"{sample_id}.png"
                 gen_path = output_dir / "generated_images" / f"{sample_id}.png"
                 
-                # 如果图片已存在（真实与生成图片同时存在），则跳过此样本
+                # If images already exist (both real and generated), skip this sample
                 if real_path.exists() and gen_path.exists():
-                    print(f"样本 {sample_id} 已生成，跳过")
+                    print(f"Sample {sample_id} already generated, skipping")
                     local_metadata.append({
                         "sample_id": sample_id,
                         "prompt": prompt,
                         "real_image": str(real_path.relative_to(output_dir)),
                         "generated_image": str(gen_path.relative_to(output_dir)),
-                        "all_triples": all_triples,
+                        "all_triples": all_triples[0], # Store the actual triples list
                     })
                     continue
 
-                # 保存真实图像
+                # Save real image
                 real_tensor_display = real_tensor.squeeze(0).cpu().clamp(0, 1)
                 real_pil = ToPILImage()(real_tensor_display)
                 real_pil.save(real_path)
                 
-                # 使用FLUX pipeline生成图像
+                # Generate image using FLUX pipeline
                 generated_image = flux_pipe(
                     prompt=prompt,
                     num_inference_steps=args.num_inference_steps,
@@ -107,93 +107,105 @@ def process_on_gpu(rank, world_size, args, output_dir, train_dataloader):
                 
                 generated_image.save(gen_path)
                 
-                # 记录样本的元数据
+                # Record metadata for the sample
                 local_metadata.append({
                     "sample_id": sample_id,
                     "prompt": prompt,
                     "real_image": str(real_path.relative_to(output_dir)),
                     "generated_image": str(gen_path.relative_to(output_dir)),
-                    "all_triples": all_triples,
+                    "all_triples": all_triples[0], # Store the actual triples list
                 })
                 
-                print(f"进程 {rank} 处理样本 {global_idx} 完成，保存到 {gen_path}")
-            print(f"进程 {rank} 在 {device} 上完成处理，保存 {len(local_metadata)} 个样本")
-            # 保存当前进程的元数据
+                print(f"Process {rank} finished processing sample_id {sample_id}, saved to {gen_path}")
+            print(f"Process {rank} finished processing on {device}, saved {len(local_metadata)} samples")
+            # Save metadata for the current process
             metadata_file = output_dir / f"metadata_rank_{rank}.csv"
             pd.DataFrame(local_metadata).to_csv(metadata_file, index=False)
             break
             
         except Exception as e:
-            print(f"进程 {rank} 在 {device} 上出错: {str(e)}")
-            # 如果出错，则保存已收集的部分元数据
+            print(f"Process {rank} encountered an error on {device}: {str(e)}")
+            # If an error occurs, save the partially collected metadata
             if 'local_metadata' in locals() and len(local_metadata) > 0:
                 metadata_file = output_dir / f"metadata_rank_{rank}_partial.csv"
                 pd.DataFrame(local_metadata).to_csv(metadata_file, index=False)
-                print(f"已为GPU {device} 保存部分元数据，共 {len(local_metadata)} 个样本")
+                print(f"Partial metadata saved for GPU {device}, {len(local_metadata)} samples")
         
         finally:
             torch.cuda.empty_cache()
 
 if __name__ == "__main__":
-    # 设置多进程启动方式为 'spawn'
+    # Set multiprocessing start method to 'spawn'
     mp.set_start_method('spawn', force=True)
     
-    # 创建输出目录及子目录
+    # Create output directory and subdirectories
     output_dir = Path("./flux_dataset")
     (output_dir / "real_images").mkdir(parents=True, exist_ok=True)
     (output_dir / "generated_images").mkdir(parents=True, exist_ok=True)
     
-    # 解析参数
+    # Parse arguments
     args = parse_args()
     args.val_batch_size = 1
-    args.batch_size = 1
+    args.batch_size = 1 # Each GPU processes one sample at a time from the dataloader
     args.num_inference_steps = 50
     args.size = 1024
     args.seed = 42
-    # 初始化数据加载器，每个进程都从同一个数据集读取数据
-    train_dataloader, val_dataloader = build_laion_loaders(args=args)
-    # args.samples_per_gpu = 400  # 每个GPU处理样本的数量
+    # Define the model path (user should adjust this path if necessary)
+    args.flux_model_path = "./FLUX_1-dev" # Example relative path
+
+    # Initialize data loaders, each process reads from the same dataset
+    # Using val_dataloader as per the original script's process_on_gpu call
+    train_dataloader, val_dataloader = build_laion_loaders(args=args) 
     
-    world_size = 4  
+    world_size = 4  # Number of GPUs to use
     
-    # 启动各进程
+    # Start processes
     processes = []
     for rank in range(world_size):
         p = mp.Process(
             target=process_on_gpu,
-            args=(rank, world_size, args, output_dir,  val_dataloader)
+            args=(rank, world_size, args, output_dir, val_dataloader) # Pass val_dataloader
         )
         p.start()
         processes.append(p)
     
-    # 等待所有进程结束
+    # Wait for all processes to finish
     for p in processes:
         p.join()
     
-    # 合并各进程的元数据
+    # Merge metadata from all processes
     metadata_files = list(output_dir.glob("metadata_rank_*.csv"))
-    all_metadata = []
-    # Dictionary to track unique sample_ids
-    unique_samples = {}
+    all_metadata_dfs = [] # Renamed for clarity
+    # Dictionary to track unique sample_ids to avoid duplicates if ranks overlap due to errors/restarts
+    unique_samples = {} 
     for file in metadata_files:
-        rank_metadata = pd.read_csv(file)
-        for _, row in rank_metadata.iterrows():
-            sample_id = row['sample_id']
-            if sample_id not in unique_samples:
-                unique_samples[sample_id] = row.to_dict()
-    
-    # Convert unique samples dictionary to dataframes
-    all_metadata = [pd.DataFrame(list(unique_samples.values()))] if unique_samples else []
-    
-    # 保存最终合并的元数据并删除各进程临时生成的CSV文件
-    if all_metadata:
-        combined_metadata = pd.concat(all_metadata, ignore_index=True)
+        try:
+            rank_metadata_df = pd.read_csv(file)
+            for _, row in rank_metadata_df.iterrows():
+                sample_id = row['sample_id']
+                if sample_id not in unique_samples: # Add only if sample_id is new
+                    unique_samples[sample_id] = row.to_dict()
+        except pd.errors.EmptyDataError:
+            print(f"Warning: Metadata file {file} is empty and will be skipped.")
+        except Exception as e:
+            print(f"Error reading metadata file {file}: {e}")
+
+    # Convert unique samples dictionary to a DataFrame
+    if unique_samples:
+        combined_metadata_df = pd.DataFrame(list(unique_samples.values()))
         metadata_file = output_dir / "metadata.csv"
-        combined_metadata.to_csv(metadata_file, index=False)
+        combined_metadata_df.to_csv(metadata_file, index=False)
         
+        # Remove temporary CSV files from each process
         for file in metadata_files:
-            os.remove(file)
+            try:
+                os.remove(file)
+            except OSError as e:
+                print(f"Error removing temporary file {file}: {e}")
         
-        print(f"数据集成功构建，在 {world_size} 个GPU上共有 {len(combined_metadata)} 个样本")
+        print(f"Dataset successfully built. Combined metadata for {len(combined_metadata_df)} unique samples saved to {metadata_file}.")
+        print(f"Total samples processed across {world_size} GPUs (may include duplicates if partial files were generated): {sum(pd.read_csv(f).shape[0] for f in metadata_files if f.exists())}")
+
     else:
-        print("未从任何GPU收集元数据。请检查各进程日志了解详细错误。")
+        print("No metadata collected from any GPU, or all metadata files were empty. Please check process logs for detailed errors.")
+

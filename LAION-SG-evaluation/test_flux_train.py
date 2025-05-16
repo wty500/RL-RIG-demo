@@ -11,46 +11,51 @@ from diffusers import FluxPipeline
 from sgEncoderTraining.datasets.laion_dataset import build_laion_loaders
 from configs.configs_laion import parse_args
 
-# 设置DagsHub文件系统
+# Set up DagsHub file system
 from dagshub.streaming import DagsHubFilesystem
 while True:
     try:
+        # Path './LAION_datasets' is relative to the current working directory
         fs = DagsHubFilesystem('./LAION_datasets', repo_url='https://dagshub.com/DagsHub-Datasets/LAION-Aesthetics-V2-6.5plus')
         fs.install_hooks()
         break
     except Exception as e:
-        print(f"安装DagsHub文件系统时出错: {e}")
-        print("重试安装...")
+        print(f"Error installing DagsHub file system: {e}")
+        print("Retrying installation...")
         continue
 
 def process_on_gpu(rank, world_size, args, output_dir, train_dataloader):
-    device_id = rank 
+    device_id = rank
     device = f"cuda:{device_id}"
     torch.cuda.set_device(device)
-    
-    # 在指定GPU上初始化FLUX pipeline
+
+    # Initialize FLUX pipeline on the specified GPU
+    # NOTE: Adjust this path to be relative to your project/working directory
+    # For example, if your model is in a 'models/FLUX_1_dev' subdirectory:
+    # model_path = "./models/FLUX_1_dev"
+    model_path = "./FLUX_1_dev_model_directory" # Placeholder: Update this path
     flux_pipe = FluxPipeline.from_pretrained(
-        "/home/bingxing2/home/scx7ky6/wty/black-forest-labs/FLUX___1-dev",
+        model_path,
         torch_dtype=torch.float16,
     ).to(device)
 
     while True:
         try:
             local_trainmeta = []
-            global_idx = -1  # 全局样本计数器
-            print(f"进程 {rank} 在 {device} 上开始处理样本")
+            global_idx = -1  # Global sample counter
+            print(f"Process {rank} on {device} starting to process samples")
             for batch in train_dataloader:
                 global_idx += 1
                 # if global_idx % 5 != rank:
-                #     print(f"进程 {rank} 跳过样本 {global_idx}")
+                #     print(f"Process {rank} skipping sample {global_idx}")
                 #     continue
-                (all_imgs, all_triples, all_global_ids, all_isolated_items, 
+                (all_imgs, all_triples, all_global_ids, all_isolated_items,
                 all_text_prompts, all_original_sizes, all_crop_top_lefts, all_ids) = batch
-                
-                # 使用数据集中提供的 sample_id 作为文件名
+
+                # Use sample_id from the dataset as the filename
                 sample_id = all_ids[0]
                 if int(sample_id) % 4 != rank:
-                    print(f"进程 {rank} 跳过样本 {sample_id}")
+                    print(f"Process {rank} skipping sample {sample_id}")
                     continue
                 # prompt = all_text_prompts[0]
                 prompt = ""
@@ -59,30 +64,31 @@ def process_on_gpu(rank, world_size, args, output_dir, train_dataloader):
                 seen_items = set()
                 for item in all_isolated_items[0]:
                     seen_items.add(item)
-                
+
                 for item in seen_items:
                     prompt += f"{item}; "
 
-                # 处理三元组，去除重复项
+                # Process triples, remove duplicates
                 seen_triples = set()
                 for triple in all_triples[0]:
-                    # 创建三元组的元组表示以检测重复
+                    # Create tuple representation of triple to detect duplicates
                     triple_tuple = (triple['item1'], triple['relation'], triple['item2'])
-                    # 将非重复三元组添加到集合中
+                    # Add non-duplicate triples to the set
                     seen_triples.add(triple_tuple)
-                
-                # 追加三元组信息构造完整提示词
+
+                # Append triple information to construct the full prompt
                 for triple in seen_triples:
                     prompt += f"{triple[0]} {triple[1]} {triple[2]}; "
-                
+
                 prompt += all_text_prompts[0]
-                # 定义真实图像和生成图像的保存路径
+                # Define save paths for real and generated images
+                # These paths are relative to output_dir, which is relative to CWD
                 real_path = output_dir / "real_images" / f"{sample_id}.png"
                 gen_path = output_dir / "generated_images" / f"{sample_id}.png"
-                
-                # 如果图片已存在（真实与生成图片同时存在），则跳过此样本
+
+                # If images already exist (both real and generated), skip this sample
                 if real_path.exists() and gen_path.exists():
-                    print(f"样本 {sample_id} 已生成，跳过")
+                    print(f"Sample {sample_id} already generated, skipping")
                     local_trainmeta.append({
                         "sample_id": sample_id,
                         "prompt": prompt,
@@ -92,22 +98,22 @@ def process_on_gpu(rank, world_size, args, output_dir, train_dataloader):
                     })
                     continue
 
-                # 保存真实图像
+                # Save real image
                 real_tensor_display = real_tensor.squeeze(0).cpu().clamp(0, 1)
                 real_pil = ToPILImage()(real_tensor_display)
                 real_pil.save(real_path)
-                
-                # 使用FLUX pipeline生成图像
+
+                # Generate image using FLUX pipeline
                 generated_image = flux_pipe(
                     prompt=prompt,
                     num_inference_steps=args.num_inference_steps,
                     height=args.size,
                     width=args.size,
                 ).images[0]
-                
+
                 generated_image.save(gen_path)
-                
-                # 记录样本的元数据
+
+                # Record sample metadata
                 local_trainmeta.append({
                     "sample_id": sample_id,
                     "prompt": prompt,
@@ -115,48 +121,49 @@ def process_on_gpu(rank, world_size, args, output_dir, train_dataloader):
                     "generated_image": str(gen_path.relative_to(output_dir)),
                     "all_triples": all_triples,
                 })
-                
-                print(f"进程 {rank} 处理样本 {global_idx} 完成，保存到 {gen_path}")
-            print(f"进程 {rank} 在 {device} 上完成处理，保存 {len(local_trainmeta)} 个样本")
-            # 保存当前进程的元数据
+
+                print(f"Process {rank} finished processing sample {global_idx}, saved to {gen_path}")
+            print(f"Process {rank} on {device} finished processing, saved {len(local_trainmeta)} samples")
+            # Save metadata for the current process
             trainmeta_file = output_dir / f"trainmeta_rank_{rank}.csv"
             pd.DataFrame(local_trainmeta).to_csv(trainmeta_file, index=False)
             break
-            
+
         except Exception as e:
-            print(f"进程 {rank} 在 {device} 上出错: {str(e)}")
-            # 如果出错，则保存已收集的部分元数据
+            print(f"Process {rank} on {device} encountered an error: {str(e)}")
+            # If an error occurs, save the partially collected metadata
             if 'local_trainmeta' in locals() and len(local_trainmeta) > 0:
                 trainmeta_file = output_dir / f"trainmeta_rank_{rank}_partial.csv"
                 pd.DataFrame(local_trainmeta).to_csv(trainmeta_file, index=False)
-                print(f"已为GPU {device} 保存部分元数据，共 {len(local_trainmeta)} 个样本")
-        
+                print(f"Partial metadata saved for GPU {device}, {len(local_trainmeta)} samples")
+
         finally:
             torch.cuda.empty_cache()
 
 if __name__ == "__main__":
-    # 设置多进程启动方式为 'spawn'
+    # Set multiprocessing start method to 'spawn'
     mp.set_start_method('spawn', force=True)
-    
-    # 创建输出目录及子目录
+
+    # Create output directory and subdirectories
+    # Path "./flux_dataset" is relative to the current working directory
     output_dir = Path("./flux_dataset")
     (output_dir / "real_images").mkdir(parents=True, exist_ok=True)
     (output_dir / "generated_images").mkdir(parents=True, exist_ok=True)
-    
-    # 解析参数
+
+    # Parse arguments
     args = parse_args()
     args.val_batch_size = 1
     args.batch_size = 1
     args.num_inference_steps = 50
     args.size = 1024
     args.seed = 42
-    # 初始化数据加载器，每个进程都从同一个数据集读取数据
+    # Initialize data loaders, each process reads from the same dataset
     train_dataloader, val_dataloader = build_laion_loaders(args=args)
-    # args.samples_per_gpu = 400  # 每个GPU处理样本的数量
-    
-    world_size = 4  
-    
-    # 启动各进程
+    # args.samples_per_gpu = 400  # Number of samples per GPU
+
+    world_size = 4
+
+    # Start processes
     processes = []
     for rank in range(world_size):
         p = mp.Process(
@@ -165,34 +172,42 @@ if __name__ == "__main__":
         )
         p.start()
         processes.append(p)
-    
-    # 等待所有进程结束
+
+    # Wait for all processes to finish
     for p in processes:
         p.join()
-    
-    # 合并各进程的元数据
+
+    # Merge metadata from all processes
     trainmeta_files = list(output_dir.glob("trainmeta_rank_*.csv"))
     # Read all metadata files and combine them, removing duplicates
     all_trainmeta = []
     for file in trainmeta_files:
         rank_trainmeta = pd.read_csv(file)
         all_trainmeta.append(rank_trainmeta)
-    
+
     # Combine and deduplicate based on sample_id
     if all_trainmeta:
         combined_trainmeta = pd.concat(all_trainmeta, ignore_index=True)
         combined_trainmeta = combined_trainmeta.drop_duplicates(subset=['sample_id'])
-        all_trainmeta = [combined_trainmeta]
-    
-    # 保存最终合并的元数据并删除各进程临时生成的CSV文件
-    if all_trainmeta:
-        combined_trainmeta = pd.concat(all_trainmeta, ignore_index=True)
+        all_trainmeta = [combined_trainmeta] # Keep it as a list for the next concat
+
+    # Save the final merged metadata and delete temporary CSV files from each process
+    if all_trainmeta: # Check if list is not empty after deduplication
+        # If all_trainmeta was reset to [deduplicated_df], concat is fine.
+        # If it could be an empty list after deduplication of empty inputs,
+        # then combined_trainmeta might be more appropriate to use directly.
+        # Assuming combined_trainmeta from above is the one to save.
+        final_combined_trainmeta = all_trainmeta[0] # Get the deduplicated DataFrame
         trainmeta_file = output_dir / "trainmeta.csv"
-        combined_trainmeta.to_csv(trainmeta_file, index=False)
-        
+        final_combined_trainmeta.to_csv(trainmeta_file, index=False)
+
         for file in trainmeta_files:
-            os.remove(file)
-        
-        print(f"数据集成功构建，在 {world_size} 个GPU上共有 {len(combined_trainmeta)} 个样本")
+            try:
+                os.remove(file)
+            except OSError as e:
+                print(f"Error deleting file {file}: {e}")
+
+        print(f"Dataset successfully built, {len(final_combined_trainmeta)} samples on {world_size} GPUs")
     else:
-        print("未从任何GPU收集元数据。请检查各进程日志了解详细错误。")
+        print("No metadata collected or all metadata was empty. Please check process logs for detailed errors.")
+

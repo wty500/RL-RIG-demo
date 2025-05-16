@@ -21,7 +21,7 @@ def get_response(image_path, unique_items_list, unique_relations_list):
     Get scene graph relations from an image using GPT-4o API
     """
     # OpenAI API Key
-    api_key = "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"
+    api_key = ""
 
     # Function to encode the image
     def encode_image(image_path):
@@ -203,7 +203,7 @@ def main(image_path, predefined_triples):
 
 
 if __name__ == "__main__":
-    df = pd.read_csv("/home/bingxing2/home/scx7ky6/wty/LAION-SG/flux_dataset/testmetadata.csv")
+    df = pd.read_csv("flux_dataset/testmetadata.csv")
     sum_iou_sg, sum_iou_items, sum_iou_relations = 0, 0, 0
 
     import concurrent.futures
@@ -211,7 +211,7 @@ if __name__ == "__main__":
     # Define a function to process a single image
     def process_single_image(row_data):
         index, row = row_data
-        image_path = "/home/bingxing2/home/scx7ky6/wty/LAION-SG/flux_dataset/" + row['real_image']
+        image_path = "flux_dataset/" + row['real_image']
         triples_list = ast.literal_eval(row['all_triples'])
         predefined_triples = triples_list[0]
         try:
@@ -248,5 +248,5 @@ if __name__ == "__main__":
             print(f"Processed {completed}/{len(df)} images. Avg IoU: {sum_iou_sg/completed:.4f}, {sum_iou_items/completed:.4f}, {sum_iou_relations/completed:.4f}")
     
     # Save results to CSV
-    df.to_csv("/home/bingxing2/home/scx7ky6/wty/LAION-SG/eval_results_ground_truth.csv", index=False)
+    df.to_csv("eval_results_ground_truth.csv", index=False)
     
