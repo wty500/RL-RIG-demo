@@ -58,7 +58,7 @@ def main():
     # Prepare all images for processing
     for i, (idx, row) in enumerate(to_process.iterrows()):
         try:
-            image_path = "/home/bingxing2/home/scx7ky6/wty/"+row['generated_image']
+            image_path = "/home/bingxing2/home/scx7ky6/xxx/"+row['generated_image']
             image_path = image_path.replace('generated_images', 'real_images')
             # image_path = image_path.replace('png', 'jpg')
             prompt = row['prompt']

@@ -98,7 +98,7 @@ if specific_sample.empty:
 torch.manual_seed(42)
 
 # Setup the VLM model
-model_id = "/home/bingxing2/home/scx7ky6/wty/models/Qwen2.5-VL-7B-Instruct-rec-lora-force-merged"
+model_id = "/home/bingxing2/home/scx7ky6/xxx/models/Qwen2.5-VL-7B-Instruct-rec-lora-force-merged"
 checker_model_id = "/home/bingxing2/home/scx7ky6/.cache/huggingface/hub/models--ZTE-AIM--7B-Curr-ReFT/snapshots/677a41c37a3e1e01a4e684ae3c22419990fa8dec"
 processor = AutoProcessor.from_pretrained(model_id, trust_remote_code=False)
 

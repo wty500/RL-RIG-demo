@@ -16,7 +16,7 @@ NODE2=${NODES[1]}
 
 # Run Python on node 1, log to node1-<JOBID>.log
 srun --nodes=1 --ntasks=1 --gres=gpu:4 --nodelist=$NODE1 \
-     bash -lc "nvidia-smi && conda activate verl && cd ~/wty && python rf_inverse_vllm.py" \
+     bash -lc "nvidia-smi && conda activate verl && cd ~/xxx && python rf_inverse_vllm.py" \
      > node1-${SLURM_JOB_ID}.log 2>&1 & :contentReference[oaicite:10]{index=10}
 
 # wait for tasks on node 1 to start
@@ -25,7 +25,7 @@ sleep 10
 # Run Shell on node 2, log to node2-<JOBID>.log
 srun --nodes=1 --ntasks=1 --gres=gpu:4 --nodelist=$NODE2 \
      bash -lc "nvidia-smi && conda activate openr1 && \
-               cd /home/bingxing2/home/scx7ky6/wty/VLM-R1-main && \
+               cd /home/bingxing2/home/scx7ky6/xxx/VLM-R1-main && \
                bash run_scripts/run_grpo_rec_lora.sh" \
      > node2-${SLURM_JOB_ID}.log 2>&1
 

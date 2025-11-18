@@ -334,6 +334,6 @@ class VLMActor:
 def create_vlm_actor(config):
     """Create vLLM actor model for GRPO training"""
     # Initialize vLLM actor model on the specified device
-    model_id = "/home/bingxing2/home/scx7ky6/wty/models/Qwen2.5-VL-7B-Instruct-rec-lora-force-merged"
+    model_id = "/home/bingxing2/home/scx7ky6/xxx/models/Qwen2.5-VL-7B-Instruct-rec-lora-force-merged"
     actor_model = VLMActor(model_id, device=f"cuda:{config.VLLM_ACTOR_DEVICE}")
     return actor_model

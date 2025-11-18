@@ -64,7 +64,7 @@ def initialize_tokenizer(model_path):
     return tokenizer
 
 
-with open('/home/bingxing2/home/scx7ky6/wty/rf_inverse_ips.json', 'r') as f:
+with open('/home/bingxing2/home/scx7ky6/xxx/rf_inverse_ips.json', 'r') as f:
     ip_data = json.load(f)
 base_url = ip_data["ips"][0]
 base_url = f'http://{base_url}:5000/process'

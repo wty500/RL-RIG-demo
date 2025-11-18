@@ -4,9 +4,9 @@ import argparse
 
 class Config:
     # Paths
-    FLUX_PATH = "/home/bingxing2/home/scx7ky6/wty/black-forest-labs/FLUX___1-dev"
-    DATASET_PATH = "/home/bingxing2/home/scx7ky6/wty/VLM-R1-main/dataset.jsonl"
-    IMAGE_PATH = "/home/bingxing2/home/scx7ky6/wty/"
+    FLUX_PATH = "/home/bingxing2/home/scx7ky6/xxx/black-forest-labs/FLUX___1-dev"
+    DATASET_PATH = "/home/bingxing2/home/scx7ky6/xxx/VLM-R1-main/dataset.jsonl"
+    IMAGE_PATH = "/home/bingxing2/home/scx7ky6/xxx/"
     OUTPUT_DIR = "outputs"
     CHECKPOINT_DIR = os.path.join(OUTPUT_DIR, "checkpoints")
     
@@ -71,7 +71,7 @@ class Config:
     DTYPE = torch.float16
     
     # VLM model paths
-    VLM_ACTOR_PATH = "/home/bingxing2/home/scx7ky6/wty/models/Qwen2.5-VL-7B-Instruct-rec-lora-force-merged"
+    VLM_ACTOR_PATH = "/home/bingxing2/home/scx7ky6/xxx/models/Qwen2.5-VL-7B-Instruct-rec-lora-force-merged"
     VLM_REWARD_PATH = "/home/bingxing2/home/scx7ky6/.cache/huggingface/hub/models--ZTE-AIM--7B-Curr-ReFT/snapshots/677a41c37a3e1e01a4e684ae3c22419990fa8dec"
     
     def __init__(self, args=None):

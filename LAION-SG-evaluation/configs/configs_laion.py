@@ -7,10 +7,10 @@ def parse_args():
     parser.add_argument("--image_dir", type=str, default=f'./LAION_datasets/data', help="Path to training dataset")
 
     parser.add_argument("--train_json_path", type=str,
-                        default=f'/home/bingxing2/home/scx7ky6/wty/LAION-SG/dataset/train_all.json',
+                        default=f'/home/bingxing2/home/scx7ky6/xxx/LAION-SG/dataset/train_all.json',
                         help="Path to json file of vocab.")
     parser.add_argument("--val_json_path", type=str,
-                        default=f'/home/bingxing2/home/scx7ky6/wty/LAION-SG/dataset/test_all.json',
+                        default=f'/home/bingxing2/home/scx7ky6/xxx/LAION-SG/dataset/test_all.json',
                         help="Path to json file of vocab.")
 
     parser.add_argument("--max_objects_per_image", type=int, default=10, help="Max objects of each image.")
@@ -25,7 +25,7 @@ def parse_args():
     parser.add_argument("--embed_dim", type=int, default=512, help="Dimension of embeddings.")
 
 
-    parser.add_argument("--stable_diffusion_checkpoint", type=str, default="/home/bingxing2/home/scx7ky6/wty/stabilityai/stable-diffusion-xl-base-1___0")
+    parser.add_argument("--stable_diffusion_checkpoint", type=str, default="/home/bingxing2/home/scx7ky6/xxx/stabilityai/stable-diffusion-xl-base-1___0")
     parser.add_argument("--refiner_checkpoint", type=str, default="stabilityai/stable-diffusion-xl-refiner-1.0")
     parser.add_argument("--compile_model", type=bool, default=False)
 
