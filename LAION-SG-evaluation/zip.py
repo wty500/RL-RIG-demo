@@ -4,7 +4,7 @@ import os
 
 def create_image_zip():
     # Path to the CSV file containing image paths
-    csv_path = '/home/bingxing2/home/scx7ky6/wty/LAION-SG/flux_dataset/testmetadata.csv'
+    csv_path = '/home/bingxing2/home/scx7ky6/xxx/LAION-SG/flux_dataset/testmetadata.csv'
     
     # Read the CSV file
     df = pd.read_csv(csv_path)
@@ -15,7 +15,7 @@ def create_image_zip():
         return
     
     # Output ZIP file path
-    output_zip = '/home/bingxing2/home/scx7ky6/wty/LAION-SG/images.zip'
+    output_zip = '/home/bingxing2/home/scx7ky6/xxx/LAION-SG/images.zip'
     
     # Create a ZIP archive
     with zipfile.ZipFile(output_zip, 'w', zipfile.ZIP_DEFLATED) as zipf:
@@ -25,7 +25,7 @@ def create_image_zip():
         
         # Process each image path
         for img_path in df['real_image']:
-            img_path = "/home/bingxing2/home/scx7ky6/wty/LAION-SG/flux_dataset/" + img_path
+            img_path = "/home/bingxing2/home/scx7ky6/xxx/LAION-SG/flux_dataset/" + img_path
             if os.path.exists(img_path):
                 # Add file to zip with just the filename as the archive name
                 zipf.write(img_path, os.path.basename(img_path))
