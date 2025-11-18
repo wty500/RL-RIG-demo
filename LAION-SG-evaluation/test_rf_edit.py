@@ -12,7 +12,7 @@ from sgEncoderTraining.datasets.laion_dataset import build_laion_loaders
 from configs.configs_laion import parse_args
 import threading
 
-# 设置DagsHub文件系统
+# DagsHub file system
 from dagshub.streaming import DagsHubFilesystem
 fs = DagsHubFilesystem('./LAION_datasets', repo_url='https://dagshub.com/DagsHub-Datasets/LAION-Aesthetics-V2-6.5plus')
 fs.install_hooks()
