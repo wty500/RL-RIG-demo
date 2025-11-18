@@ -9,20 +9,20 @@
 
 module add compilers/cuda/12.2_cudnn8 compilers/gcc/13.2.0
 
-# 获取分配到的两台节点列表
+# Get nodes
 NODES=($(scontrol show hostnames $SLURM_JOB_NODELIST))
 NODE1=${NODES[0]}
 NODE2=${NODES[1]}
 
-# 第1步：在节点1上后台运行 Python 脚本，日志写入 node1-<JOBID>.log
+# Run Python on node 1, log to node1-<JOBID>.log
 srun --nodes=1 --ntasks=1 --gres=gpu:4 --nodelist=$NODE1 \
      bash -lc "nvidia-smi && conda activate verl && cd ~/wty && python rf_inverse_vllm.py" \
      > node1-${SLURM_JOB_ID}.log 2>&1 & :contentReference[oaicite:10]{index=10}
 
-# 等待 10 秒，确保第1步进程启动
+# wait for tasks on node 1 to start
 sleep 10
 
-# 第2步：在节点2上运行 Shell 脚本，日志写入 node2-<JOBID>.log
+# Run Shell on node 2, log to node2-<JOBID>.log
 srun --nodes=1 --ntasks=1 --gres=gpu:4 --nodelist=$NODE2 \
      bash -lc "nvidia-smi && conda activate openr1 && \
                cd /home/bingxing2/home/scx7ky6/wty/VLM-R1-main && \
