@@ -29,4 +29,4 @@ srun --nodes=1 --ntasks=1 --gres=gpu:4 --nodelist=$NODE2 \
                bash run_scripts/run_grpo_rec_lora.sh" \
      > node2-${SLURM_JOB_ID}.log 2>&1
 
-# 当第二步完成后，作业自动结束
+# exit after node 2 is completed
